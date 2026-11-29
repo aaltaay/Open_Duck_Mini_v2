@@ -36,6 +36,21 @@ def test_head_stays_in_soft_stops_and_rate():
     assert abs(q["head_pitch"] - g.stops["head_pitch"][0]) < 1e-9
 
 
+def test_blend_cannot_outrun_the_cited_servo_step():
+    step = MS.NO_LOAD_RAD_S * 0.02  # cited no-load speed, one 50 Hz tick
+    # Weight jumps from 0 to 1 with the targets a radian apart. The raw mix
+    # would step 1 rad. The sent command stops at the servo step.
+    sent = MS.blend_and_slew(0.0, 0.0, 1.0, 1.0, step)
+    assert abs(sent - step) < 1e-12
+    # A 0.05 fade across that same gap is 0.05 rad, under the servo step.
+    fade = MS.blend_and_slew(0.0, 0.0, 1.0, 0.05, step)
+    assert abs(fade - 0.05) < 1e-12
+    # Policy motion already at the cap is kept. That is the walking head.
+    walking = MS.blend_and_slew(0.0, step, 0.0, 0.0, step)
+    assert abs(walking - step) < 1e-12
+    assert abs(math.degrees(step) - 5.405) < 0.001
+
+
 def test_head_rate_over_cited_speed_refused():
     try:
         MS.HeadGaze(max_rate=5.0)

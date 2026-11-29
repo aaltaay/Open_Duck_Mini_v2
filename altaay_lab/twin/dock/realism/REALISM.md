@@ -60,14 +60,20 @@ On top of that the old dock loop forced head yaw only while standing with |yaw| 
 gave it back to the policy otherwise. Each hand-off was a jump of up to 49.8 deg in one tick.
 
 Fix shipped (`HeadGaze`, blend mode): head yaw and roll fade between the loop and the policy over
-0.4 s and every head target is slew limited at 2.0 rad/s. Head pitch keeps the old rule, because
-owning pitch moved the seat off the stripes at the sit (0/40 in a trial).
+0.4 s. The gaze target slews at 2.0 rad/s (set point). The blended command is then slew limited
+to the cited no-load speed, 4.72 rad/s, measured from the previous command, so a fade cannot
+step faster than the servo. The policy head while walking is allowed that full cited step. It is
+not cut down to the gaze rate, because a real C018 follows the wiggle up to about 270 deg/s
+(cited) and taking the head away costs docking. Head pitch keeps the old rule, because
+owning pitch moved the seat off the stripes at the sit (0/40 in a trial, sim pass only).
 
 | metric (sim pass only) | before | after |
 |---|---|---|
 | head yaw max jump per tick, 40 starts | 49.8 deg | 5.4 deg |
 | head yaw max jump per tick, standing sweep | 4.05 deg | 1.38 deg |
 | head camera rate RMS, 40 starts | 97.9 deg/s | 98.2 deg/s |
+
+The 5.4 deg step is the cited 4.72 rad/s cap over one 20 ms tick (sim pass only). The recorded walking head already sat on that cap, so the fade limit does not cut it.
 
 Options tried and not shipped (sim pass only, 40 starts):
 

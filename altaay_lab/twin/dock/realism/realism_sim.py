@@ -177,7 +177,18 @@ class RealSim(D.DiscSim):
                     if abs(hp) > 1e-4:
                         dd.ctrl[i] = min(hi, max(lo, hp))
                 else:
-                    dd.ctrl[i] = w * v + (1.0 - w) * pol
+                    # HeadGaze already slews its own target at 2.0 rad/s, and
+                    # the policy target was slewed above. The weight fade can
+                    # still jump by the gap between those two. Limit the
+                    # command that is sent, from the previous command, to the
+                    # same servo step. The walking head is allowed to use that
+                    # full cited step. It is not cut down to the gaze rate.
+                    prev = float(self._ctrl_before[i])
+                    sent = MS.blend_and_slew(prev, pol, v, w, lim)
+                    dd.ctrl[i] = sent
+                    if abs(sent - (w * float(v) + (1.0 - w) * pol)) > 1e-9:
+                        m.prev_motor_targets[i] = sent
+                        m.motor_targets[i] = sent
         else:
             aid = self.head_ids["head_pitch"]
             lo, hi = self.model.actuator_ctrlrange[aid]

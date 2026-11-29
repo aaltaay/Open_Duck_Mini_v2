@@ -39,6 +39,20 @@ def _clip(v, lo, hi):
     return float(max(lo, min(hi, v)))
 
 
+def blend_and_slew(prev, policy, gaze, weight, max_step):
+    """Mix the gaze target with the policy target, then step from the last command.
+
+    A fade of the weight is not a rate limit. A small weight change times a
+    large gap between the two targets is still a jump, and neither target's
+    own slew sees that jump. max_step is the largest step the caller allows
+    on the command that is actually sent (the cited no-load step in the sim).
+    """
+    w = float(weight)
+    mixed = w * float(gaze) + (1.0 - w) * float(policy)
+    step = abs(float(max_step))
+    return float(prev) + _clip(mixed - float(prev), -step, step)
+
+
 class CommandSmoother:
     """Slew limit on (vx, vy, wz). Set points.
 
