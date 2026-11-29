@@ -1,0 +1,63 @@
+{
+ "after": {
+  "contact": {
+   "both_poles_closed_s": 3.76,
+   "closed_share_after_first": 1.0,
+   "first_closed_t_s": 36.92,
+   "gate_n": 0.294,
+   "label": "sim pass only",
+   "minus_median_n_closed": 1.817,
+   "minus_min_n_closed": 1.458,
+   "plus_median_n_closed": 1.801,
+   "plus_min_n_closed": 1.393
+  },
+  "row": {
+   "charging": true,
+   "fell": false,
+   "reason": "docked",
+   "t_s": 40.66,
+   "yaw_err_deg": 14.4
+  },
+  "video_bytes": 466732,
+  "video_s": 40.64,
+  "walk": {
+   "cam_rate_p95_dps": 160.92,
+   "cam_rate_rms_dps": 98.24,
+   "cmd_vx_step_max": 0.008,
+   "cmd_wz_step_max": 0.032,
+   "head_yaw_jump_max_deg": 5.405,
+   "head_yaw_jumps_over_3deg": 175,
+   "pitch_rms_deg": 2.274,
+   "roll_p95_abs_deg": 3.866,
+   "roll_rms_deg": 2.112,
+   "trunk_rate_rms_dps": 37.67,
+   "walk_s": 29.62
+  }
+ },
+ "before": {
+  "row": {
+   "charging": true,
+   "fell": false,
+   "reason": "docked",
+   "t_s": 37.2,
+   "yaw_err_deg": 13.8
+  },
+  "walk": {
+   "cam_rate_p95_dps": 152.62,
+   "cam_rate_rms_dps": 94.05,
+   "cmd_vx_step_max": 0.18,
+   "cmd_wz_step_max": 1.1,
+   "head_yaw_jump_max_deg": 9.165,
+   "head_yaw_jumps_over_3deg": 125,
+   "pitch_rms_deg": 1.957,
+   "roll_p95_abs_deg": 3.869,
+   "roll_rms_deg": 2.171,
+   "trunk_rate_rms_dps": 38.68,
+   "walk_s": 26.0
+  }
+ },
+ "clip_bytes": 305859,
+ "clip_s": 14.0,
+ "label": "sim pass only",
+ "seed": 25
+}
