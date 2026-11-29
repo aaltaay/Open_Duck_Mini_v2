@@ -1,0 +1,127 @@
+{
+ "label": "calc only roll-up; see each row",
+ "room_c": 32.0,
+ "rows": [
+  {
+   "mode": "charging",
+   "part": "BQ24133 die",
+   "temp_c": 75.02,
+   "limit_c": 120.0,
+   "limit": "thermal regulation 120 C (cited SLUSAF7D)",
+   "margin_c": 44.98,
+   "how": "40.43 C air + 35.7 C/W (cited) x 0.969 W, all converter loss on the die",
+   "label": "calc only, upper bound",
+   "note": ""
+  },
+  {
+   "mode": "charging",
+   "part": "TPS259470 eFuse",
+   "temp_c": 43.82,
+   "limit_c": 125.0,
+   "limit": "TJ max operating 125 C (cited SLVSFC9C)",
+   "margin_c": 81.18,
+   "how": "1.006^2 A x 45 mOhm max = 0.046 W, x 74.5 C/W JEDEC (cited)",
+   "label": "calc only",
+   "note": ""
+  },
+  {
+   "mode": "charging",
+   "part": "SS33 steering diode",
+   "temp_c": 68.09,
+   "limit_c": 150.0,
+   "limit": "TJ max 150 C (cited Vishay 88751)",
+   "margin_c": 81.91,
+   "how": "0.50 V (cited max at 3 A) x 1.006 A = 0.503 W, x 55 C/W (cited, 14 mm pad)",
+   "label": "calc only, upper bound",
+   "note": ""
+  },
+  {
+   "mode": "charging",
+   "part": "P45B cells",
+   "temp_c": 38.11,
+   "limit_c": 60.0,
+   "limit": "charge limit 60 C (P45B sheet, as cited in NEST_TWO_NET.md)",
+   "margin_c": 21.89,
+   "how": "shell twin, 6 h docked, high corner",
+   "label": "sim pass only",
+   "note": ""
+  },
+  {
+   "mode": "charging",
+   "part": "Pi 5 SoC (idle)",
+   "temp_c": 60.43,
+   "limit_c": 80.0,
+   "limit": "throttle starts 80 C (cited Raspberry Pi docs)",
+   "margin_c": 19.57,
+   "how": "cited Active Cooler idle about 45 C on an open bench, shifted by trunk air minus an assumed 25 C bench room",
+   "label": "BLOCKER",
+   "note": "bench room not published; in-trunk airflow unknown"
+  },
+  {
+   "mode": "charging",
+   "part": "knee servo (rail off)",
+   "temp_c": 40.43,
+   "limit_c": 70.0,
+   "limit": "torque cut 70 C (cited C001 sheet; C018 BLOCKER)",
+   "margin_c": 29.57,
+   "how": "no current, sits at trunk air",
+   "label": "sim pass only",
+   "note": ""
+  },
+  {
+   "mode": "walking",
+   "part": "knee servo",
+   "temp_c": 70.03,
+   "limit_c": 70.0,
+   "limit": "torque cut 70 C (cited C001 sheet; C018 BLOCKER)",
+   "margin_c": -0.03,
+   "how": "shell twin, continuous walk, reading reaches the cut",
+   "label": "sim pass only",
+   "note": "continuous walking hits the 70 C cut; 90 s walk / 6 min sit peaks at 55.76 C"
+  },
+  {
+   "mode": "walking",
+   "part": "P45B cells",
+   "temp_c": 50.44,
+   "limit_c": 60.0,
+   "limit": "discharge limit 60 C (as cited in the thermal twin)",
+   "margin_c": 9.56,
+   "how": "shell twin, continuous walk",
+   "label": "sim pass only",
+   "note": "home duty peaks at 39.35 C"
+  },
+  {
+   "mode": "walking",
+   "part": "Pi 5 SoC (full load)",
+   "temp_c": 78.51,
+   "limit_c": 80.0,
+   "limit": "throttle starts 80 C (cited Raspberry Pi docs)",
+   "margin_c": 1.49,
+   "how": "cited 62 to 63 C max under sustained load with Active Cooler on an open bench, shifted by trunk air (wall + 4 C, assumed) minus an assumed 25 C bench room",
+   "label": "BLOCKER",
+   "note": "may reach the throttle band in a closed trunk; fan has headroom on the bench"
+  },
+  {
+   "mode": "walking",
+   "part": "BQ24133 die (off)",
+   "temp_c": 40.51,
+   "limit_c": 120.0,
+   "limit": "thermal regulation 120 C (cited)",
+   "margin_c": 79.49,
+   "how": "no nest, no loss; sits at trunk air, assumed wall + 4 C",
+   "label": "calc only, air assumed",
+   "note": ""
+  },
+  {
+   "mode": "walking",
+   "part": "TPS259470 eFuse (off)",
+   "temp_c": 40.51,
+   "limit_c": 125.0,
+   "limit": "TJ max 125 C (cited)",
+   "margin_c": 84.49,
+   "how": "no nest, no loss; sits at trunk air, assumed wall + 4 C",
+   "label": "calc only, air assumed",
+   "note": ""
+  }
+ ]
+}
