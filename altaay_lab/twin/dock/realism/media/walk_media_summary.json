@@ -1,0 +1,52 @@
+{
+ "compare_bytes": 655464,
+ "compare_s": 29.48,
+ "label": "sim pass only",
+ "run_d": {
+  "row": {
+   "charging": true,
+   "fell": false,
+   "reason": "docked",
+   "t_s": 29.48,
+   "yaw_err_deg": 0.8
+  },
+  "walk": {
+   "cam_rate_p95_dps": 158.64,
+   "cam_rate_rms_dps": 99.19,
+   "cmd_vx_step_max": 0.008,
+   "cmd_wz_step_max": 0.032,
+   "head_yaw_jump_max_deg": 5.405,
+   "head_yaw_jumps_over_3deg": 116,
+   "pitch_rms_deg": 2.466,
+   "roll_p95_abs_deg": 4.153,
+   "roll_rms_deg": 2.101,
+   "trunk_rate_rms_dps": 37.34,
+   "walk_s": 21.82
+  }
+ },
+ "run_e": {
+  "row": {
+   "charging": true,
+   "fell": false,
+   "reason": "docked",
+   "t_s": 26.42,
+   "yaw_err_deg": 4.9
+  },
+  "video_bytes": 315329,
+  "video_s": 26.4,
+  "walk": {
+   "cam_rate_p95_dps": 84.05,
+   "cam_rate_rms_dps": 51.8,
+   "cmd_vx_step_max": 0.008,
+   "cmd_wz_step_max": 0.032,
+   "head_yaw_jump_max_deg": 4.416,
+   "head_yaw_jumps_over_3deg": 6,
+   "pitch_rms_deg": 3.035,
+   "roll_p95_abs_deg": 2.582,
+   "roll_rms_deg": 1.349,
+   "trunk_rate_rms_dps": 35.55,
+   "walk_s": 17.84
+  }
+ },
+ "seed": 11
+}

@@ -35,6 +35,52 @@ VX_MAX = 0.18
 VY_MAX = 0.12
 WZ_MAX = 0.80
 
+# Dock gaits. "run_d" is the loop above, tuned for a walk that cannot reverse
+# and drifts forward while it turns. "reverse" is for a walk that turns in
+# place and walks backward: an IMU-closed half turn in place, then a timed
+# back-in whose length comes from the last camera range to the disc, with
+# the IMU heading held while reversing. Set points, sim pass only.
+GAITS = {
+    "run_d": {},
+    "reverse": dict(
+        # Half turn in place. 0.60 rad/s is inside the run E turn range
+        # (0.6 commanded -> 0.65 to 0.68 rad/s measured, sim pass only).
+        turn_wz=0.60, turn_wz_min=0.25, turn_k=1.2, turn_tol=0.04, turn_max_s=14.0,
+        # Seat goal on the foil, metres along the nest x axis (field is
+        # -0.180 to 0.180, CAD check only). turn_drift is the measured trunk
+        # move toward the room in the half turn plus the camera range bias at
+        # the turn (sim pass only, run E3 and E4).
+        seat_goal=-0.02, turn_drift=-0.07,
+        use_line_yaw=1,
+        # Back-in. -0.15 m/s is the edge of the trained command range
+        # (lin_vel_x -0.15 to 0.40); 0.085 m/s is what the walk makes of it
+        # in the dock sim (sim pass only).
+        back_vx=-0.15, back_speed=0.085, back_max_m=0.45,
+        # A fix farther than this cannot be reached by the back-in: search again.
+        turn_max_range=0.65, turn_max_left=0.20,
+        # IMU heading hold while reversing. Run E yaws while walking backward.
+        hold_k=1.5, hold_wz=0.40,
+        # Stand still before the crouch. 0.5 s left 2 of 40 crouches rolling
+        # onto the back after the back-in; 1.2 s did not (sim pass only).
+        settle_s=1.2,
+    ),
+}
+
+
+# Trunk to seat centre, camera_dock.SEAT_X (sit_cad.json). CAD check only.
+SEAT_BACK_M = 0.108
+
+
+def gait_params(name, **overrides):
+    if name not in GAITS:
+        raise ValueError("unknown dock gait %r" % name)
+    p = dict(GAITS[name])
+    for k, v in overrides.items():
+        if k not in p:
+            raise ValueError("unknown %s gait setting %r" % (name, k))
+        p[k] = v
+    return p
+
 
 def wrap(a):
     return (a + math.pi) % (2.0 * math.pi) - math.pi
@@ -64,7 +110,22 @@ def _obs_left(head_yaw, image_right):
 
 
 class DiscLoop:
-    def __init__(self):
+    def __init__(self, gait="run_d", **overrides):
+        self.gait = gait
+        self.gp = gait_params(gait, **overrides)
+        self.rev = self.gait == "reverse"
+        self._turn_key = None
+        self.turn_acc = 0.0
+        self.turn_prev = 0.0
+        self.fwd_at_turn = None
+        self.turn_far = False
+        self.crept = 0.0
+        self.reset_track = False
+        self.turn_goal = math.pi
+        self.back_s = 0.0
+        self.head_goal = None
+        self.line_yaw_e = None
+        self.line_yaw_t = None
         self.phase = "search"
         self.reason = ""
         self.spin = 1.0
@@ -113,6 +174,7 @@ class DiscLoop:
         self.ever_seen = True
         self.last_fwd = float(est["sun_fwd"])
         self.last_left = float(est["sun_left"])
+        self.crept = 0.0
 
     def _recall(self, imu_yaw):
         """Last nest bearing in the current trunk frame, or None if it is stale."""
@@ -275,6 +337,7 @@ class DiscLoop:
                 if self.last_left is not None:
                     cmd[1] = _clip(0.40 * self.last_left, -0.06, 0.06)
                 self.creep_left -= 0.14 * float(dt)
+                self.crept += 0.14 * float(dt)
             if self.phase == "creep" and self.t - self.t_phase > 7.0:
                 self.phase = "turn"
                 self.turn0 = imu_yaw
@@ -295,6 +358,9 @@ class DiscLoop:
                 yaw_e = bear
             else:
                 yaw_e = 0.5 * float(yaw_e) + 0.5 * bear
+            if fwd is not None:
+                self.line_yaw_e = float(yaw_e)
+                self.line_yaw_t = self.t
             aligned = abs(yaw_e) <= 0.10 and (left is None or abs(left) <= 0.05)
             # Time is the budget. A call count of 8 is 0.16 s at the
             # 0.02 s step, which ended the correction before it moved.
@@ -307,6 +373,64 @@ class DiscLoop:
                 cmd[2] = _clip(1.0 * yaw_e, -0.35, 0.35)
             elif left is not None:
                 cmd[1] = _clip(0.6 * left, -0.06, 0.06)
+        elif self.phase == "turn" and self.rev:
+            g = self.gp
+            cmd[3] = 0.0
+            if self._turn_key != self.t_phase:
+                self._turn_key = self.t_phase
+                self.turn_acc = 0.0
+                self.turn_prev = imu_yaw
+                # Range left to the sun: the last camera range less what
+                # the creep walked since that fix.
+                self.fwd_at_turn = None if self.last_fwd is None else self.last_fwd - self.crept
+                # The heading to hold while backing in is the nest axis: the
+                # IMU heading at the turn plus the last camera yaw error from
+                # the line-up look, when that look is fresh.
+                ye = 0.0
+                if g["use_line_yaw"] and self.line_yaw_e is not None and self.t - self.line_yaw_t < 1.0:
+                    ye = _clip(self.line_yaw_e, -0.35, 0.35)
+                self.head_goal = imu_yaw + ye + math.pi
+                self.turn_goal = math.pi + ye
+                # Decided once, from the fix the turn started on. A sighting
+                # at the side during the turn must not cancel it.
+                self.turn_far = (self.fwd_at_turn is None or self.fwd_at_turn > g["turn_max_range"]
+                                 or abs(self.last_left or 0.0) > g["turn_max_left"])
+            if self.turn_far:
+                # Too far from the sun for a back-in to reach. Look again.
+                self.phase = "search"
+                self.scan = "sweep"
+                self.t_phase = self.t
+                self.mem_t = None
+                # The caller drops the camera's jump gate, which still holds
+                # the far fix, so a new sighting is not thrown away.
+                self.reset_track = True
+                return self._finish(cmd, dt)
+            self.turn_acc += wrap(imu_yaw - self.turn_prev)
+            self.turn_prev = imu_yaw
+            rem = self.turn_goal - self.turn_acc
+            if rem < g["turn_tol"] or self.t - self.t_phase > g["turn_max_s"]:
+                fwd = self.fwd_at_turn if self.fwd_at_turn is not None else SIT_FWD_M
+                # Trunk is about fwd short of the sun. After a turn in place the
+                # seat is SEAT_X behind the trunk, toward the wall.
+                # turn_drift is the measured trunk move toward the room during
+                # a half turn in place on this gait (sim pass only).
+                dist = g["seat_goal"] + fwd - SEAT_BACK_M - g["turn_drift"]
+                self.back_s = max(0.0, min(g["back_max_m"], dist)) / g["back_speed"]
+                self.phase = "backin"
+                self.t_phase = self.t
+            else:
+                cmd[2] = _clip(g["turn_k"] * rem, g["turn_wz_min"], g["turn_wz"])
+        elif self.phase == "backin":
+            g = self.gp
+            cmd[3] = 0.0
+            herr = wrap(self.head_goal - imu_yaw)
+            if self.t - self.t_phase >= self.back_s:
+                self.phase = "settle"
+                self.t_phase = self.t
+                self.ok_n = 0
+            else:
+                cmd[0] = g["back_vx"]
+                cmd[2] = _clip(g["hold_k"] * herr, -g["hold_wz"], g["hold_wz"])
         elif self.phase == "turn":
             cmd[3] = 0.0
             turned = abs(wrap(imu_yaw - (self.turn0 or 0.0)))
@@ -356,13 +480,13 @@ class DiscLoop:
         elif self.phase == "settle":
             cmd = [0.0, 0.0, 0.0, 0.0, 0.0]
             self.ok_n += 1
-            if self.ok_n >= 6:
+            if self.ok_n >= (int(round(self.gp["settle_s"] / max(float(dt), 1e-3))) if self.rev else 6):
                 self.phase = "sit"
                 self.reason = "sat"
         elif self.phase in ("sit", "fail"):
             cmd = [0.0, 0.0, 0.0, 0.0, 0.0]
 
-        if self.phase in ("search", "turn") and abs(cmd[2]) >= 0.40 and cmd[0] < 0.05:
+        if (self.phase == "search" or (self.phase == "turn" and not self.rev)) and abs(cmd[2]) >= 0.40 and cmd[0] < 0.05:
             if self.t - self.spin_t > 1.2:
                 moved = abs(wrap(imu_yaw - self.spin_yaw))
                 if moved < 0.10 and self.kicks < 4:
@@ -384,6 +508,9 @@ class DiscLoop:
                     cmd[0] = 0.08
                     if self.kicks >= 2:
                         cmd[2] = 0.55 * self.spin
+        return self._finish(cmd, dt)
+
+    def _finish(self, cmd, dt):
         # Slew the head. A step to the software stop tips the walk.
         desired = _clip(cmd[4], HEAD_YAW_LO, HEAD_YAW_HI)
         step = 1.2 * float(dt)

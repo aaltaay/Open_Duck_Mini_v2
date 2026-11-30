@@ -31,6 +31,29 @@ from altaay_lab.twin.dock.camera import camera_dock as CD
 # about 8 times on a side, not a centre crop.
 IMG_W = 320
 IMG_H = 556
+
+# Dock walks: the walk policy and the loop gait tuned for it. run_d cannot
+# walk backward and drifts forward in the half turn. run_e (run E3 at 30M
+# steps, fine-tuned from run D in the shared lab gym, retrain_sts12/RUN_E.md)
+# turns in place and walks backward, so its loop is the "reverse" gait in
+# disc_loop.GAITS. Sim pass only. Pick one with
+# DUCKIE_DOCK_WALK; the default is the one with the better 40-start batch.
+WALKS = {
+    "run_d": dict(onnx=CD.POLICY_REL, gait="run_d"),
+    "run_e": dict(onnx="altaay_lab/problems/retrain_sts12/sts12_runE_policy.onnx", gait="reverse"),
+}
+DEFAULT_WALK = "run_e"
+
+
+def walk_name():
+    name = os.environ.get("DUCKIE_DOCK_WALK", DEFAULT_WALK)
+    if name not in WALKS:
+        raise SystemExit("DUCKIE_DOCK_WALK must be one of %s" % ", ".join(sorted(WALKS)))
+    return name
+
+
+def new_loop():
+    return DiscLoop(gait=WALKS[walk_name()]["gait"])
 # Set point. The brief does not state a shutter time.
 EXPOSURE_S = 0.010
 
@@ -188,9 +211,8 @@ class DiscSim(CD.DockSim):
     def __init__(self, spec, record=False):
         self.spec = spec
         # added_mass_sim sets ODM_ONNX to the stock walk on import. This dock
-        # is the run D policy, the same file the marker dock requires.
-        run_d = os.path.join(CD.ROOT, CD.POLICY_REL)
-        os.environ["ODM_ONNX"] = run_d
+        # loads the walk named by walk_name(), run D or run E.
+        os.environ["ODM_ONNX"] = os.path.join(CD.ROOT, WALKS[walk_name()]["onnx"])
         orig = CD._scene_dir
 
         def patched(folder, _orig=orig, _spec=spec):
@@ -454,7 +476,7 @@ def _back_out(sim):
 
 def run_case(spec, privileged=False, record=False, limit_s=48.0):
     sim = DiscSim(spec, record=record)
-    loop = DiscLoop()
+    loop = new_loop()
     frames = []
     errs = []
     saw = 0
@@ -496,7 +518,7 @@ def run_case(spec, privileged=False, record=False, limit_s=48.0):
                     reason = "fell"
                     sat = False
                     break
-                loop = DiscLoop()
+                loop = new_loop()
                 sim.est_q = []
                 sim._last_fwd = None
                 sim._last_left = None
@@ -544,6 +566,15 @@ def run_case(spec, privileged=False, record=False, limit_s=48.0):
                     sim.est_q.append((sim.t + CD.LAT_S, fresh if fresh["seen"] else None))
                 use = due_estimate(sim.est_q, sim.t, fresh)
             cmd = loop.command(use, sim.imu_yaw, CD.CTRL_DT)
+            if getattr(loop, "reset_track", False):
+                # The loop gave up on a fix too far for its back-in and
+                # searches again. Same reset as after a back-out, so the jump
+                # gate does not keep throwing new sightings away.
+                loop.reset_track = False
+                sim.est_q = []
+                sim._last_fwd = None
+                sim._last_left = None
+                sim._roi = None
             if os.environ.get("DISC_DEBUG") and k % 25 == 0:
                 tp = sim.true_pose()
                 print(

@@ -2,6 +2,7 @@
 """Forty disc dock starts, before and after the realism fixes, same box. Sim pass only.
 
   python3 -m altaay_lab.twin.dock.realism.batch40 --jobs 8
+  DUCKIE_DOCK_WALK=run_d python3 -m altaay_lab.twin.dock.realism.batch40 --variants after --out run_d.json
 
 The committed disc_batch.json was made on another machine. The before
 column here is re-run so both columns share one simulator build.
@@ -127,7 +128,7 @@ def main():
         summ[v] = dict(n=len(rs), charging=sum(r["charging"] for r in rs), fell=sum(r["fell"] for r in rs),
                        failures=fails, walk_mean=mean)
     with open(args.out, "w", encoding="utf-8") as h:
-        json.dump(dict(label="sim pass only", summary=summ, rows=rows), h, indent=1, sort_keys=True)
+        json.dump(dict(label="sim pass only", walk=D.walk_name(), summary=summ, rows=rows), h, indent=1, sort_keys=True)
         h.write("\n")
     print(json.dumps(summ, indent=1))
 
