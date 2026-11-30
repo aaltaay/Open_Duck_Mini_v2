@@ -123,3 +123,10 @@ Both are sim, labeled SIM. The video is seed 5, a day start. The first sit misse
 - twin/dock/camera/disc_batch.json
 
 Nothing here is a hardware pass.
+
+## Walks (2026-11-30)
+
+The disc dock now loads a walk from `disc_dock.WALKS`, chosen with `DUCKIE_DOCK_WALK`.
+The default is run E (`problems/retrain_sts12/RUN_E.md`) with the "reverse" loop gait. `run_d`
+keeps run D and the loop above, unchanged. The files listed above are run D results.
+Numbers and the new SIM video: `twin/dock/realism/REALISM.md`, section 7 (sim pass only).

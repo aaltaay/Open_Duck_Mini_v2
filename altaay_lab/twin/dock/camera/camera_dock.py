@@ -35,6 +35,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LAB = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 ROOT = os.path.abspath(os.path.join(LAB, ".."))
 POLICY_REL = "altaay_lab/problems/retrain_sts12/sts12_runD_policy.onnx"
+# Walks a dock sim may load. The marker dock keeps run D. The disc dock picks
+# one in disc_dock.WALKS.
+DOCK_POLICIES = ("sts12_runD_policy.onnx", "sts12_runE_policy.onnx")
 
 # Camera Module 3 standard, brief page 5. Cited.
 FOV_UP_DEG = 66.0
@@ -895,8 +898,8 @@ class DockSim:
         scene = _scene_dir(folder)
         ET.AM._ASSET_DIR[0] = scene
         onnx = policy_path()
-        if not os.path.isfile(onnx) or os.path.basename(onnx) != "sts12_runD_policy.onnx":
-            raise SystemExit("the dock walk must load sts12_runD_policy.onnx")
+        if not os.path.isfile(onnx) or os.path.basename(onnx) not in DOCK_POLICIES:
+            raise SystemExit("the dock walk must load one of %s" % ", ".join(DOCK_POLICIES))
         with contextlib.redirect_stdout(io.StringIO()):
             infer = CB.MI.MjInfer(os.path.join(scene, "scene_dock.xml"), CB.REF, onnx, standing=False)
         self.m = infer

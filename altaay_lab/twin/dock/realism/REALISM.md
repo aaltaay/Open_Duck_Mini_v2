@@ -10,7 +10,7 @@ Files:
 - `media/before_after_sim.mp4`: the first 14 s, before on top, after below.
 - `media/dock_contact_charge.png`, `media/dock_contact_series.json`: dome force per pole and charge current.
 - `../../thermal/heat_profile.png`, `../../thermal/heat_profile.json`: heat estimate.
-- `batch40.json`: 40 start batch for every variant. `walk_tests.json`: straight walk and standing sweep.
+- `batch40.json`: 40 start batch for every variant (run D). `batch40_run_d.json`, `batch40_run_e.json`: section 7. `walk_tests.json`: straight walk and standing sweep.
 - Code: `realism_sim.py`, `batch40.py`, `charge_proof.py`, `make_media.py`, `../../../software/autonomy/motion_smooth.py`.
 
 ## 1. Slow, laggy video
@@ -146,8 +146,53 @@ With a 90 s walk and 6 min sit duty cycle the knee peaks at 55.8 deg C and the c
 (sim pass only). Continuous walking in a hot room reaches the servo cut. Feetech publishes no
 thermal resistance, so the servo numbers are a BLOCKER until a bench thermocouple run.
 
+## 7. Run E dock
+
+Run E (`problems/retrain_sts12/RUN_E.md`) walks backward and turns in place. With the old loop it
+docked 0 to 10 of 40: the half turn was tuned for run D drifting about 10 cm toward the wall while
+it turned, so run E sat 13 to 19 cm short of the foil, and some crouches right after walking
+tipped it over (sim pass only).
+
+The disc dock now picks a walk and its own loop gait (`camera/disc_dock.py`, `WALKS`,
+`DUCKIE_DOCK_WALK`). Run D keeps the old loop unchanged ("run_d" gait). Run E uses the
+"reverse" gait in `software/autonomy/disc_loop.py`:
+
+1. Approach and line-up as before, head looking down at the disc.
+2. Half turn in place, closed on the IMU yaw: P on the angle left, 0.25 to 0.60 rad/s, head
+   centred and level. No head sweep while the body turns.
+3. Back-in for a time set by the camera: last range to the disc, less any creep since that fix,
+   less the 0.108 m trunk to seat (CAD check only), plus 0.07 m of measured turn drift and range
+   bias, to put the seat 2 cm short of the disc centre. At -0.15 m/s commanded (edge of the trained
+   range), the walk makes 0.085 m/s here (sim pass only). The IMU heading from the start of the turn
+   is held while reversing (run E yaws when it walks backward).
+4. Stand 1.2 s, then crouch. 0.5 s left 2 of 40 crouches rolling onto the back.
+5. A first fix too far for the back-in (over 0.65 m, or 0.20 m to the side) goes back to search
+   and resets the camera jump gate, which otherwise kept rejecting every new sighting.
+
+Command and head set points stay inside the cited limits: yaw rate commands up to 0.80 rad/s, head
+yaw inside the -105 to 79 deg soft stops, joint targets slewed at 4.72 rad/s (cited no-load speed).
+
+40-start batch, realism "after" options, same box, MuJoCo 4.0.1 (sim pass only):
+
+| walk, gait | charging | fell | other failures | camera rate RMS | roll RMS | head yaw jumps over 3 deg |
+|---|---|---|---|---|---|---|
+| run D, run_d (stock tree) | 24/40 | 1 | sat_off 14, heading 1 | 98.5 deg/s | 2.08 deg | 171.5 |
+| run D, run_d (this tree) | 24/40 | 1 | sat_off 14, heading 1 | 98.5 deg/s | 2.08 deg | 171.5 |
+| run E3 30M, old loop | 0/40 | 12 | sat_off 27, missed_line 1 | | | |
+| run E3 30M, reverse | 38/40 | 0 | sat_off 1, missed_line 1 | 50.1 deg/s | 1.28 deg | 4.4 |
+
+Walk columns are means over the walking ticks of each start. The committed `batch40.json` has run D
+"after" at 20/40; re-run on this box it gives 24/40, so 24 is the bar here.
+Files: `batch40_run_e.json`, `batch40_run_d.json`, `media/disc_dock_run_e_sim.mp4` (seed 11, run E,
+whole episode), `media/run_d_vs_run_e_sim.mp4` (seed 11, run D on top, run E below).
+
+Left for run E: seed 14 approaches from 0.3 m to the side, so its first sit is about 27 deg off the
+nest axis (the loop has no wall heading, only the line to the disc), and the retry runs out of time. Seed 27
+never lines up (missed_line); run D also fails it (sat_off). Run E has a dead band in place under about 0.3 rad/s
+and turns right at half the commanded rate, so the half turn is always to the left.
+
 ## What still needs hardware or a retrain
 
-- Retrain: gait roll sway, head wiggle while walking, and a steady camera that keeps docking.
+- Run E (section 7) halves the camera shake and keeps docking in sim. Not yet on hardware.
 - Hardware: dome contact resistance, fuse resistance, TVS leakage, real C018 head tracking,
   C018 temperature limit and servo thermal resistance, Pi 5 temperature in the shell.
